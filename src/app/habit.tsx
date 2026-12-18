@@ -10,47 +10,44 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { loadHabits, saveHabits } from '../storage';
+import { useAuth } from '../auth';
+import { createHabit, fetchHabits, renameHabit } from '../firestore';
 
-// This screen is used for BOTH creating a new habit and editing an existing
-// one. If a `?id=...` param is present, we're in edit mode.
+// Used for BOTH creating a new habit and renaming an existing one. If an
+// `?id=...` param is present we're editing.
 export default function HabitScreen() {
+  const { user } = useAuth();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const isEditing = !!id;
 
   const [name, setName] = useState('');
 
-  // In edit mode, load the current name once when the screen opens.
   useEffect(() => {
-    if (!isEditing) return;
+    if (!isEditing || !user) return;
     (async () => {
-      const habits = await loadHabits();
+      const habits = await fetchHabits(user.uid);
       const found = habits.find((h) => h.id === id);
       if (found) setName(found.name);
     })();
-  }, [id, isEditing]);
+  }, [id, isEditing, user]);
+
+  function showError(msg: string) {
+    if (Platform.OS === 'web') window.alert(msg);
+    else Alert.alert(msg);
+  }
 
   async function handleSave() {
+    if (!user) return;
     const trimmed = name.trim();
     if (trimmed.length === 0) {
-      // Alert.alert works on native; fall back to window.alert on web.
-      if (Platform.OS === 'web') {
-        window.alert('Please enter a habit name');
-      } else {
-        Alert.alert('Please enter a habit name');
-      }
+      showError('Please enter a habit name');
       return;
     }
-
-    const habits = await loadHabits();
-    let next;
-    if (isEditing) {
-      next = habits.map((h) => (h.id === id ? { ...h, name: trimmed } : h));
+    if (isEditing && id) {
+      await renameHabit(user.uid, id, trimmed);
     } else {
-      // Use timestamp as a simple unique id.
-      next = [...habits, { id: String(Date.now()), name: trimmed }];
+      await createHabit(user.uid, trimmed);
     }
-    await saveHabits(next);
     router.back();
   }
 
@@ -92,11 +89,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingTop: 24,
   },
-  label: {
-    fontSize: 14,
-    color: '#555555',
-    marginBottom: 8,
-  },
+  label: { fontSize: 14, color: '#555555', marginBottom: 8 },
   input: {
     borderWidth: 1,
     borderColor: '#e0e0e0',
@@ -107,30 +100,15 @@ const styles = StyleSheet.create({
     color: '#333333',
     marginBottom: 24,
   },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: 12,
-  },
+  buttonRow: { flexDirection: 'row', gap: 12 },
   button: {
     flex: 1,
     paddingVertical: 14,
     borderRadius: 8,
     alignItems: 'center',
   },
-  cancelButton: {
-    backgroundColor: '#f0f0f0',
-  },
-  cancelText: {
-    color: '#333333',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  saveButton: {
-    backgroundColor: '#2e7d32',
-  },
-  saveText: {
-    color: '#ffffff',
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
+  cancelButton: { backgroundColor: '#f0f0f0' },
+  cancelText: { color: '#333333', fontSize: 16, fontWeight: '600' },
+  saveButton: { backgroundColor: '#2e7d32' },
+  saveText: { color: '#ffffff', fontSize: 16, fontWeight: 'bold' },
 });
