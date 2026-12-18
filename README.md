@@ -1,7 +1,6 @@
 # HabitFlow
 
-En simpel mobil-app til at tracke daglige vaner — bygget med **React Native + Expo** som mit eksamensprojekt i Mobile Development.
-
+En simpel mobil-app til at tracke daglige vaner — bygget med **React Native + Expo**.
 Du kan oprette en konto, tilføje vaner, krydse dem af hver dag, se din historik, samle XP og level up, bygge en streak, og tilføje journal-notater med billeder.
 
 ---
